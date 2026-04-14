@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小金库 - 云端资产管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body { background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.3); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-lg mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-black text-slate-800 mb-2">💰 小金库</h1>
+            <p class="text-slate-500">云端同步 · 安心记账</p>
+        </header>
+
+        <div class="glass p-8 rounded-3xl shadow-xl mb-8 text-center border-b-4 border-amber-500 bg-gradient-to-b from-amber-50 to-white">
+            <button onclick="toggleAddModal(true)" class="mx-auto mb-3 w-16 h-16 rounded-full bg-amber-500 text-white flex items-center justify-center text-3xl shadow-lg hover:bg-amber-600 hover:scale-110 active:scale-95 transition-all cursor-pointer border-4 border-amber-100">＋</button>
+            <h2 class="text-amber-600 text-xs font-bold uppercase tracking-widest mb-2">当前总资产</h2>
+            <div id="total-amount" class="text-5xl font-black text-amber-700">¥ 0.00</div>
+        </div>
+
+        <div id="record-list" class="space-y-4">
+            <div class="text-center text-slate-400 py-10">正在加载数据...</div>
+        </div>
+    </div>
+
+    <!-- 新增资产弹窗 -->
+    <div id="add-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden z-50">
+        <div class="absolute inset-0 flex items-end md:items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">💰</div>
+                        <h3 class="text-lg font-bold text-slate-800">新增资产</h3>
+                    </div>
+                    <button onclick="toggleAddModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
+                </div>
+                <div class="grid grid-cols-1 gap-4">
+                    <input type="text" id="modalPlatform" placeholder="平台名称（如：招商银行、支付宝）" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+                    <input type="number" id="modalAmount" placeholder="初始金额" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+                    <button id="add-btn" onclick="addRecord()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl shadow">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 资产详情弹窗 -->
+    <div id="detail-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden z-50">
+        <div class="absolute inset-0 flex items-end md:items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
+                <div class="p-6 border-b border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 id="detail-title" class="text-xl font-bold text-slate-800">资产详情</h3>
+                        <button onclick="toggleDetailModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
+                    </div>
+                    <div class="text-center py-4 bg-amber-50 rounded-2xl">
+                        <div class="text-amber-600 text-xs font-bold uppercase tracking-widest mb-1">当前余额</div>
+                        <div id="detail-balance" class="text-3xl font-black text-amber-700">¥ 0.00</div>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-6 no-scrollbar">
+                    <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">明细记录</h4>
+                    <div id="detail-history" class="space-y-3">
+                        <!-- 历史记录填入此处 -->
+                    </div>
+                </div>
+
+                <div class="p-6 border-t border-slate-100 bg-slate-50 rounded-b-3xl">
+                    <div class="flex gap-2">
+                        <input type="number" id="update-amount" placeholder="输入变动金额 (如: 100 或 -50)" class="flex-1 p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+                        <button id="update-btn" onclick="updateAsset()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-6 py-3 rounded-xl shadow">确认</button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2 text-center">输入正数代表存入，负数代表支出</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://xvetnxuejsxtzmnfvsay.supabase.co'; 
+        const SUPABASE_KEY = 'sb_publishable_kxw0QOCwl5FOjEHxh3RdHw_gaPWlWh1';
+
+        const { createClient } = supabase;
+        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let allRecords = []; // 存储所有原始记录
+        let currentPlatform = ''; // 当前选中的平台
+
+        async function fetchRecords() {
+            if(!SUPABASE_URL || SUPABASE_URL.includes('你的')) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('savings')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+                allRecords = data;
+                renderMainList();
+            } catch (e) {
+                console.error('获取失败:', e);
+            }
+        }
+
+        function renderMainList() {
+            const listDiv = document.getElementById('record-list');
+            const totalDiv = document.getElementById('total-amount');
+            listDiv.innerHTML = '';
+            
+            // 按平台分组计算总额
+            const platformTotals = allRecords.reduce((acc, curr) => {
+                acc[curr.platform] = (acc[curr.platform] || 0) + parseFloat(curr.amount);
+                return acc;
+            }, {});
+
+            const platforms = Object.keys(platformTotals);
+            let grandTotal = 0;
+
+            if (platforms.length === 0) {
+                listDiv.innerHTML = '<div class="text-center text-slate-400 py-10">还没有资产，点击上方按钮开始吧！</div>';
+            } else {
+                platforms.forEach(name => {
+                    const balance = platformTotals[name];
+                    grandTotal += balance;
+                    listDiv.innerHTML += `
+                        <div onclick="showDetail('${name}')" class="glass p-5 rounded-2xl flex justify-between items-center shadow-sm hover:shadow-md transition-shadow bg-gradient-to-r from-amber-50 to-white cursor-pointer group">
+                            <div class="font-bold text-slate-700 text-lg flex items-center gap-2">
+                                <span class="text-amber-500 group-hover:scale-110 transition-transform">🧧</span>${name}
+                            </div>
+                            <span class="font-black text-amber-600 text-xl">¥${balance.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                        </div>
+                    `;
+                });
+            }
+            totalDiv.innerText = '¥ ' + grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2});
+        }
+
+        // 显示详情弹窗
+        function showDetail(platformName) {
+            currentPlatform = platformName;
+            const history = allRecords.filter(r => r.platform === platformName);
+            const balance = history.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+
+            document.getElementById('detail-title').innerText = platformName;
+            document.getElementById('detail-balance').innerText = '¥ ' + balance.toLocaleString(undefined, {minimumFractionDigits: 2});
+            
+            const historyDiv = document.getElementById('detail-history');
+            historyDiv.innerHTML = '';
+            
+            history.forEach(item => {
+                const isPositive = parseFloat(item.amount) >= 0;
+                historyDiv.innerHTML += `
+                    <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div class="text-xs text-slate-400">${new Date(item.created_at).toLocaleString()}</div>
+                        <div class="font-bold ${isPositive ? 'text-emerald-500' : 'text-red-500'}">
+                            ${isPositive ? '+' : ''}${parseFloat(item.amount).toLocaleString()}
+                        </div>
+                    </div>
+                `;
+            });
+
+            toggleDetailModal(true);
+        }
+
+        // 更新资产金额（详情页）
+        async function updateAsset() {
+            const amountInput = document.getElementById('update-amount');
+            const amount = amountInput.value;
+            const btn = document.getElementById('update-btn');
+
+            if (!amount) return;
+
+            btn.disabled = true;
+            btn.innerText = '同步...';
+
+            try {
+                const { error } = await supabaseClient
+                    .from('savings')
+                    .insert([{ platform: currentPlatform, amount: parseFloat(amount) }]);
+
+                if (error) throw error;
+                amountInput.value = '';
+                await fetchRecords();
+                showDetail(currentPlatform); // 刷新详情页
+            } catch (e) {
+                alert('更新失败，请重试');
+            }
+            btn.disabled = false;
+            btn.innerText = '确认';
+        }
+
+        // 新增资产（主页）
+        async function addRecord() {
+            const platform = document.getElementById('modalPlatform').value;
+            const amount = document.getElementById('modalAmount').value;
+            const btn = document.getElementById('add-btn');
+
+            if (!platform || !amount) {
+                alert('请填写完整！');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = '同步中...';
+
+            try {
+                const { error } = await supabaseClient
+                    .from('savings')
+                    .insert([{ platform, amount: parseFloat(amount) }]);
+
+                if (error) throw error;
+                document.getElementById('modalPlatform').value = '';
+                document.getElementById('modalAmount').value = '';
+                toggleAddModal(false);
+                await fetchRecords();
+            } catch (e) {
+                alert('保存失败，请确认数据库连接');
+            }
+            btn.disabled = false;
+            btn.innerText = '保存';
+        }
+
+        function toggleAddModal(show) {
+            document.getElementById('add-modal').classList.toggle('hidden', !show);
+        }
+
+        function toggleDetailModal(show) {
+            document.getElementById('detail-modal').classList.toggle('hidden', !show);
+        }
+
+        // 点击背景关闭
+        window.onclick = function(event) {
+            if (event.target.id === 'add-modal') toggleAddModal(false);
+            if (event.target.id === 'detail-modal') toggleDetailModal(false);
+        }
+
+        fetchRecords();
+    </script>
+</body>
+</html>
