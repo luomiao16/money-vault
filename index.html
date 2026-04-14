@@ -10,16 +10,50 @@
         body { background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.3); }
         .no-scrollbar::-webkit-scrollbar { display: none; }
+        #app-container, #auth-container { transition: opacity 0.3s; }
+        .hidden { display: none !important; }
     </style>
 </head>
 <body class="p-4 md:p-10">
-    <div class="max-w-lg mx-auto">
-        <header class="text-center mb-10">
+
+    <!-- 登录/注册界面 -->
+    <div id="auth-container" class="max-w-md mx-auto mt-20 glass p-8 rounded-3xl shadow-xl border-t-4 border-amber-500">
+        <div class="text-center mb-8">
+            <div class="text-5xl mb-4">💰</div>
+            <h1 class="text-3xl font-black text-slate-800 mb-2">小金库</h1>
+            <p class="text-slate-500 text-sm">请登录以管理您的专属资产</p>
+        </div>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-1">邮箱</label>
+                <input type="email" id="auth-email" placeholder="输入邮箱地址" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-1">密码</label>
+                <input type="password" id="auth-password" placeholder="输入密码 (至少6位)" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+            </div>
+            <div class="pt-4 flex flex-col gap-3">
+                <button onclick="handleAuth('login')" id="login-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl shadow transition">登录</button>
+            </div>
+            <div class="text-center mt-3 flex justify-center gap-4 text-sm">
+                <button onclick="toggleSignupModal(true)" class="text-amber-500 hover:text-amber-600 font-bold transition">立即注册</button>
+                <span class="text-slate-300">|</span>
+                <button onclick="handleResetPassword()" class="text-slate-400 hover:text-amber-500 transition">忘记密码？</button>
+            </div>
+            <p id="auth-error" class="text-amber-600 font-medium text-sm text-center mt-2 hidden"></p>
+        </div>
+    </div>
+
+    <!-- 主应用界面 (默认隐藏) -->
+    <div id="app-container" class="max-w-lg mx-auto hidden">
+        <header class="text-center mb-10 relative">
             <h1 class="text-4xl font-black text-slate-800 mb-2">💰 小金库</h1>
             <p class="text-slate-500">云端同步 · 安心记账</p>
+            <button onclick="handleLogout()" class="absolute right-0 top-0 text-sm text-slate-400 hover:text-slate-600 bg-slate-100 px-3 py-1 rounded-full">退出登录</button>
         </header>
 
-        <div class="glass p-8 rounded-3xl shadow-xl mb-8 text-center border-b-4 border-amber-500 bg-gradient-to-b from-amber-50 to-white">
+        <div class="glass p-8 rounded-3xl shadow-xl mb-8 text-center border-b-4 border-amber-500 bg-gradient-to-b from-amber-50 to-white relative">
             <button onclick="toggleAddModal(true)" class="mx-auto mb-3 w-16 h-16 rounded-full bg-amber-500 text-white flex items-center justify-center text-3xl shadow-lg hover:bg-amber-600 hover:scale-110 active:scale-95 transition-all cursor-pointer border-4 border-amber-100">＋</button>
             <h2 class="text-amber-600 text-xs font-bold uppercase tracking-widest mb-2">当前总资产</h2>
             <div id="total-amount" class="text-5xl font-black text-amber-700">¥ 0.00</div>
@@ -27,6 +61,30 @@
 
         <div id="record-list" class="space-y-4">
             <div class="text-center text-slate-400 py-10">正在加载数据...</div>
+        </div>
+    </div>
+
+    <!-- 注册弹窗 -->
+    <div id="signup-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden z-[60]">
+        <div class="absolute inset-0 flex items-end md:items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-2xl font-black text-slate-800">创建新金库</h3>
+                    <button onclick="toggleSignupModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">邮箱</label>
+                        <input type="email" id="signup-email" placeholder="输入常用邮箱" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">设置密码</label>
+                        <input type="password" id="signup-password" placeholder="至少6位密码" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none bg-slate-50">
+                    </div>
+                    <button onclick="handleSignup()" id="do-signup-btn" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow mt-2 transition">确认注册</button>
+                    <p id="signup-error" class="text-amber-600 font-medium text-sm text-center mt-2 hidden"></p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -41,8 +99,14 @@
                     </div>
                     <button onclick="toggleAddModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
                 </div>
-                <div class="grid grid-cols-1 gap-4">
-                    <input type="text" id="modalPlatform" placeholder="平台名称（如：招商银行、支付宝）" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+                <div class="grid grid-cols-1 gap-4 relative">
+                    <div class="relative">
+                        <input type="text" id="modalPlatform" placeholder="平台名称（可选择或输入）" autocomplete="off" onfocus="document.getElementById('platform-options').classList.remove('hidden')" onblur="setTimeout(() => document.getElementById('platform-options').classList.add('hidden'), 200)" oninput="filterOptions(this.value)" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
+                        <!-- 智能下拉框 -->
+                        <div id="platform-options" class="absolute z-10 w-full mt-1 bg-white border border-slate-100 rounded-xl shadow-lg max-h-48 overflow-y-auto hidden">
+                            <!-- 选项由 JS 动态生成 -->
+                        </div>
+                    </div>
                     <input type="number" id="modalAmount" placeholder="初始金额" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-amber-400 outline-none">
                     <button id="add-btn" onclick="addRecord()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl shadow">保存</button>
                 </div>
@@ -55,13 +119,9 @@
         <div class="absolute inset-0 flex items-end md:items-center justify-center p-4">
             <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
                 <div class="p-6 border-b border-slate-100">
-                    <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center justify-between">
                         <h3 id="detail-title" class="text-xl font-bold text-slate-800">资产详情</h3>
                         <button onclick="toggleDetailModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">✕</button>
-                    </div>
-                    <div class="text-center py-4 bg-amber-50 rounded-2xl">
-                        <div class="text-amber-600 text-xs font-bold uppercase tracking-widest mb-1">当前余额</div>
-                        <div id="detail-balance" class="text-3xl font-black text-amber-700">¥ 0.00</div>
                     </div>
                 </div>
 
@@ -84,18 +144,174 @@
     </div>
 
     <script>
+        // === 你的 Supabase 钥匙 ===
         const SUPABASE_URL = 'https://xvetnxuejsxtzmnfvsay.supabase.co'; 
         const SUPABASE_KEY = 'sb_publishable_kxw0QOCwl5FOjEHxh3RdHw_gaPWlWh1';
 
         const { createClient } = supabase;
         const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        let allRecords = []; // 存储所有原始记录
-        let currentPlatform = ''; // 当前选中的平台
+        let allRecords = []; 
+        let currentPlatform = ''; 
+        let currentUser = null;
+
+        // 监听登录状态变化
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (session) {
+                currentUser = session.user;
+                showApp();
+                fetchRecords();
+            } else {
+                currentUser = null;
+                showAuth();
+            }
+        });
+
+        // 处理登录和注册
+        async function handleAuth(type) {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const errorEl = document.getElementById('auth-error');
+            const loginBtn = document.getElementById('login-btn');
+
+            if (!email || !password) {
+                showError('auth-error', '请填写邮箱和密码');
+                return;
+            }
+
+            loginBtn.disabled = true;
+            errorEl.classList.add('hidden');
+
+            try {
+                const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                // 登录成功会自动触发 onAuthStateChange
+            } catch (e) {
+                showError('auth-error', e.message === 'Invalid login credentials' ? '邮箱或密码错误' : e.message);
+            }
+            
+            loginBtn.disabled = false;
+        }
+
+        async function handleSignup() {
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+            const errorEl = document.getElementById('signup-error');
+            const btn = document.getElementById('do-signup-btn');
+
+            if (!email || !password) {
+                showError('signup-error', '请填写完整的邮箱和密码');
+                return;
+            }
+
+            btn.disabled = true; btn.innerText = '注册中...';
+            errorEl.classList.add('hidden');
+
+            try {
+                const { data, error } = await supabaseClient.auth.signUp({ email, password });
+                if (error) throw error;
+                
+                if (!error && data.user && !data.session) {
+                    // 如果关闭了邮箱验证，通常 data.session 是有值的（会自动登录）
+                    // 但以防万一进入到这里，提示直接登录
+                    toggleSignupModal(false);
+                    showError('auth-error', '🎉 注册成功！请使用刚注册的账号登录。');
+                    document.getElementById('auth-email').value = email;
+                    document.getElementById('auth-password').value = password;
+                } else if (data.session) {
+                    // 自动登录成功，弹窗会自动随着主界面的显示而隐藏
+                    toggleSignupModal(false);
+                }
+            } catch (e) {
+                showError('signup-error', e.message);
+            }
+            btn.disabled = false; btn.innerText = '确认注册';
+        }
+
+        async function handleLogout() {
+            await supabaseClient.auth.signOut();
+        }
+
+        async function handleResetPassword() {
+            const email = document.getElementById('auth-email').value;
+            const errorEl = document.getElementById('auth-error');
+            
+            if (!email) {
+                showError('auth-error', '⚠️ 请先在上方输入您的邮箱，然后再点击“忘记密码？”');
+                return;
+            }
+            
+            errorEl.classList.add('hidden');
+            try {
+                const { error } = await supabaseClient.auth.resetPasswordForEmail(email);
+                if (error) throw error;
+                showError('auth-error', '✅ 密码重置邮件已发送！请前往您的邮箱查收。');
+            } catch (e) {
+                showError('auth-error', '发送失败：' + (e.message || '请稍后重试'));
+            }
+        }
+
+        function showError(elementId, msg) {
+            const el = document.getElementById(elementId);
+            el.innerText = msg;
+            el.classList.remove('hidden');
+        }
+
+        function showApp() {
+            document.getElementById('auth-container').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+        }
+
+        function showAuth() {
+            document.getElementById('app-container').classList.add('hidden');
+            document.getElementById('auth-container').classList.remove('hidden');
+            document.getElementById('auth-email').value = '';
+            document.getElementById('auth-password').value = '';
+        }
+
+        // ================= 数据操作部分 =================
+
+        // 常见平台样式映射 (包含真实的 Logo URL)
+        const PLATFORM_STYLES = {
+            '支付宝': { color: 'text-blue-600', bg: 'from-blue-50 to-white', border: 'border-blue-200', icon: 'https://img.alicdn.com/tfs/TB1Y8n7d8v0gK0jSZFsXXb4tcXa-512-512.png' },
+            '微信': { color: 'text-green-600', bg: 'from-green-50 to-white', border: 'border-green-200', icon: 'https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico' },
+            '零钱通': { color: 'text-green-600', bg: 'from-green-50 to-white', border: 'border-green-200', icon: 'https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico' },
+            '招商银行': { color: 'text-red-600', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://www.cmbchina.com/favicon.ico' },
+            '招行': { color: 'text-red-600', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://www.cmbchina.com/favicon.ico' },
+            '工商银行': { color: 'text-red-700', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://v.icbc.com.cn/userfiles/Resources/ICBC/sy/images/icbclogo.png' },
+            '工行': { color: 'text-red-700', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://v.icbc.com.cn/userfiles/Resources/ICBC/sy/images/icbclogo.png' },
+            '建设银行': { color: 'text-blue-800', bg: 'from-blue-50 to-white', border: 'border-blue-200', icon: 'http://www.ccb.com/favicon.ico' },
+            '建行': { color: 'text-blue-800', bg: 'from-blue-50 to-white', border: 'border-blue-200', icon: 'http://www.ccb.com/favicon.ico' },
+            '农业银行': { color: 'text-teal-600', bg: 'from-teal-50 to-white', border: 'border-teal-200', icon: 'http://www.abchina.com/favicon.ico' },
+            '农行': { color: 'text-teal-600', bg: 'from-teal-50 to-white', border: 'border-teal-200', icon: 'http://www.abchina.com/favicon.ico' },
+            '中国银行': { color: 'text-red-600', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://www.boc.cn/favicon.ico' },
+            '交通银行': { color: 'text-blue-900', bg: 'from-blue-50 to-white', border: 'border-blue-200', icon: 'https://www.bankcomm.com/favicon.ico' },
+            '平安银行': { color: 'text-orange-500', bg: 'from-orange-50 to-white', border: 'border-orange-200', icon: 'https://bank.pingan.com/favicon.ico' },
+            '邮政': { color: 'text-green-700', bg: 'from-green-50 to-white', border: 'border-green-200', icon: 'https://www.psbc.com/favicon.ico' },
+            '云闪付': { color: 'text-red-500', bg: 'from-red-50 to-white', border: 'border-red-200', icon: 'https://wallet.95516.com/favicon.ico' },
+            '现金': { color: 'text-amber-600', bg: 'from-amber-50 to-white', border: 'border-amber-200', icon: '💰' },
+            '默认': { color: 'text-amber-600', bg: 'from-amber-50 to-white', border: 'border-amber-200', icon: '🧧' }
+        };
+
+        function getPlatformStyle(name) {
+            for (let key in PLATFORM_STYLES) {
+                if (name.includes(key) && key !== '默认') return PLATFORM_STYLES[key];
+            }
+            return PLATFORM_STYLES['默认'];
+        }
+
+        // 渲染 Logo 的辅助函数
+        function renderLogo(style, cssClass) {
+            if (style.icon.startsWith('http')) {
+                return `<img src="${style.icon}" class="${cssClass} object-contain rounded-full bg-white p-0.5 shadow-sm border border-slate-100" onerror="this.outerHTML='<span class=\\'${cssClass} flex items-center justify-center bg-amber-50 text-xl rounded-full shadow-sm border border-amber-100\\'>🧧</span>';" />`;
+            }
+            return `<span class="${cssClass} flex items-center justify-center bg-amber-50 text-xl rounded-full shadow-sm border border-amber-100">${style.icon}</span>`;
+        }
 
         async function fetchRecords() {
-            if(!SUPABASE_URL || SUPABASE_URL.includes('你的')) return;
+            if(!currentUser) return;
             try {
+                // RLS 策略会确保只返回当前用户的数据
                 const { data, error } = await supabaseClient
                     .from('savings')
                     .select('*')
@@ -114,7 +330,6 @@
             const totalDiv = document.getElementById('total-amount');
             listDiv.innerHTML = '';
             
-            // 按平台分组计算总额
             const platformTotals = allRecords.reduce((acc, curr) => {
                 acc[curr.platform] = (acc[curr.platform] || 0) + parseFloat(curr.amount);
                 return acc;
@@ -129,12 +344,15 @@
                 platforms.forEach(name => {
                     const balance = platformTotals[name];
                     grandTotal += balance;
+                    const style = getPlatformStyle(name);
+                    
                     listDiv.innerHTML += `
-                        <div onclick="showDetail('${name}')" class="glass p-5 rounded-2xl flex justify-between items-center shadow-sm hover:shadow-md transition-shadow bg-gradient-to-r from-amber-50 to-white cursor-pointer group">
-                            <div class="font-bold text-slate-700 text-lg flex items-center gap-2">
-                                <span class="text-amber-500 group-hover:scale-110 transition-transform">🧧</span>${name}
+                        <div onclick="showDetail('${name}')" class="glass p-5 rounded-2xl flex justify-between items-center shadow-sm hover:shadow-md transition-all bg-gradient-to-r ${style.bg} border-l-4 ${style.border} cursor-pointer group hover:-translate-y-1">
+                            <div class="font-bold text-slate-700 text-lg flex items-center gap-3">
+                                ${renderLogo(style, "w-8 h-8 group-hover:scale-110 transition-transform")}
+                                <span class="${style.color}">${name}</span>
                             </div>
-                            <span class="font-black text-amber-600 text-xl">¥${balance.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                            <span class="font-black text-slate-800 text-xl">¥${balance.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
                         </div>
                     `;
                 });
@@ -142,14 +360,12 @@
             totalDiv.innerText = '¥ ' + grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         }
 
-        // 显示详情弹窗
         function showDetail(platformName) {
             currentPlatform = platformName;
             const history = allRecords.filter(r => r.platform === platformName);
-            const balance = history.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+            const style = getPlatformStyle(platformName);
 
-            document.getElementById('detail-title').innerText = platformName;
-            document.getElementById('detail-balance').innerText = '¥ ' + balance.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('detail-title').innerHTML = `<div class="flex items-center gap-3">${renderLogo(style, "w-8 h-8")}<span class="${style.color}">${platformName}</span></div>`;
             
             const historyDiv = document.getElementById('detail-history');
             historyDiv.innerHTML = '';
@@ -157,9 +373,9 @@
             history.forEach(item => {
                 const isPositive = parseFloat(item.amount) >= 0;
                 historyDiv.innerHTML += `
-                    <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="flex justify-between items-center p-3 rounded-xl bg-slate-50 border border-slate-100 hover:bg-slate-100 transition">
                         <div class="text-xs text-slate-400">${new Date(item.created_at).toLocaleString()}</div>
-                        <div class="font-bold ${isPositive ? 'text-emerald-500' : 'text-red-500'}">
+                        <div class="font-bold ${isPositive ? 'text-emerald-500' : 'text-slate-600'}">
                             ${isPositive ? '+' : ''}${parseFloat(item.amount).toLocaleString()}
                         </div>
                     </div>
@@ -169,7 +385,6 @@
             toggleDetailModal(true);
         }
 
-        // 更新资产金额（详情页）
         async function updateAsset() {
             const amountInput = document.getElementById('update-amount');
             const amount = amountInput.value;
@@ -181,6 +396,7 @@
             btn.innerText = '同步...';
 
             try {
+                // user_id 会由 Supabase 后端根据 auth.uid() 自动填入
                 const { error } = await supabaseClient
                     .from('savings')
                     .insert([{ platform: currentPlatform, amount: parseFloat(amount) }]);
@@ -188,7 +404,7 @@
                 if (error) throw error;
                 amountInput.value = '';
                 await fetchRecords();
-                showDetail(currentPlatform); // 刷新详情页
+                showDetail(currentPlatform); 
             } catch (e) {
                 alert('更新失败，请重试');
             }
@@ -196,7 +412,6 @@
             btn.innerText = '确认';
         }
 
-        // 新增资产（主页）
         async function addRecord() {
             const platform = document.getElementById('modalPlatform').value;
             const amount = document.getElementById('modalAmount').value;
@@ -211,6 +426,7 @@
             btn.innerText = '同步中...';
 
             try {
+                // user_id 会由 Supabase 后端根据 auth.uid() 自动填入
                 const { error } = await supabaseClient
                     .from('savings')
                     .insert([{ platform, amount: parseFloat(amount) }]);
@@ -221,7 +437,7 @@
                 toggleAddModal(false);
                 await fetchRecords();
             } catch (e) {
-                alert('保存失败，请确认数据库连接');
+                alert('保存失败，请检查数据库配置');
             }
             btn.disabled = false;
             btn.innerText = '保存';
@@ -229,19 +445,65 @@
 
         function toggleAddModal(show) {
             document.getElementById('add-modal').classList.toggle('hidden', !show);
+            if (show) {
+                renderPlatformOptions('');
+            }
+        }
+
+        // 渲染平台下拉选项
+        function renderPlatformOptions(filterText) {
+            const container = document.getElementById('platform-options');
+            container.innerHTML = '';
+            
+            const presetPlatforms = Object.keys(PLATFORM_STYLES).filter(k => k !== '默认' && k.length > 2);
+            
+            // 加入用户历史用过但不在预设里的平台
+            const historyPlatforms = [...new Set(allRecords.map(r => r.platform))];
+            const allOptions = [...new Set([...presetPlatforms, ...historyPlatforms])];
+
+            const filtered = allOptions.filter(p => p.includes(filterText));
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="p-3 text-sm text-slate-400 text-center">没有匹配的预设平台，将直接创建新平台</div>';
+                return;
+            }
+
+            filtered.forEach(platform => {
+                const style = getPlatformStyle(platform);
+                const option = document.createElement('div');
+                option.className = 'flex items-center gap-3 p-3 hover:bg-slate-50 cursor-pointer border-b border-slate-50 last:border-0';
+                option.innerHTML = `
+                    ${renderLogo(style, "w-6 h-6")}
+                    <span class="text-sm font-bold text-slate-700">${platform}</span>
+                `;
+                option.onmousedown = () => { // 用 onmousedown 避免 blur 事件先触发导致点击失效
+                    document.getElementById('modalPlatform').value = platform;
+                    container.classList.add('hidden');
+                };
+                container.appendChild(option);
+            });
+        }
+
+        function filterOptions(val) {
+            renderPlatformOptions(val);
         }
 
         function toggleDetailModal(show) {
             document.getElementById('detail-modal').classList.toggle('hidden', !show);
         }
 
-        // 点击背景关闭
+        function toggleSignupModal(show) {
+            document.getElementById('signup-modal').classList.toggle('hidden', !show);
+            if (show) {
+                document.getElementById('signup-error').classList.add('hidden');
+            }
+        }
+
         window.onclick = function(event) {
             if (event.target.id === 'add-modal') toggleAddModal(false);
             if (event.target.id === 'detail-modal') toggleDetailModal(false);
+            if (event.target.id === 'signup-modal') toggleSignupModal(false);
         }
-
-        fetchRecords();
     </script>
 </body>
 </html>
